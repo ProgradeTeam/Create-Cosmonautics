@@ -11,7 +11,7 @@ import dev.devce.rocketnautics.content.orbit.universe.CubePlanet;
 import dev.devce.rocketnautics.mixin.SubLevelHoldingChunkAccessor;
 import dev.devce.rocketnautics.mixin.SubLevelHoldingChunkMapAccessor;
 import dev.devce.rocketnautics.network.SeamlessTransitionPayload;
-import dev.egg.SubLevelWarper;
+import dev.egg.dimensionalsable.SubLevelWarper;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
