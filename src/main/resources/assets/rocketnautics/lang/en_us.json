@@ -9,6 +9,8 @@
   "rocketnautics.goggles.output_signal": "Output Signal",
   "rocketnautics.goggles.input_signal": "Input Signal",
   "rocketnautics.goggles.click_to_toggle": "Right-click to toggle mode",
+  "rocketnautics.goggles.togglemode.on": "On",
+  "rocketnautics.goggles.togglemode.off": "Off",
   "block.rocketnautics.mfd": "MFD",
   "block.rocketnautics.camera": "Camera",
   "block.rocketnautics.mfd.funny": "Displays _altitude_, _velocity_, and your current level of _doom_. If it flashes red, just hit it with a _wrench_.",
