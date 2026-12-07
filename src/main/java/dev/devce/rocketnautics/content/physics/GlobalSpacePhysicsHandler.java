@@ -4,6 +4,8 @@ import com.simibubi.create.content.equipment.armor.BacktankUtil;
 import dev.devce.rocketnautics.RocketNautics;
 import dev.devce.rocketnautics.api.orbit.AtmosphereFlags;
 import dev.devce.rocketnautics.api.orbit.DeepSpaceHelper;
+import dev.devce.rocketnautics.content.RocketDimensions;
+import dev.devce.rocketnautics.content.blocks.pressurizer.PressurizerBlockEntity;
 import dev.devce.rocketnautics.content.items.JetpackItem;
 import dev.devce.rocketnautics.content.items.LegThrustersItem;
 import dev.devce.rocketnautics.content.orbit.universe.PlanetDimensionData;
@@ -11,11 +13,17 @@ import dev.devce.rocketnautics.network.ReentryHeatPayload;
 import dev.devce.rocketnautics.registry.RocketParticles;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.SableCompanion;
+import dev.ryanhcode.sable.companion.SubLevelAccess;
+import dev.ryanhcode.sable.companion.math.BoundingBox3d;
+import dev.ryanhcode.sable.companion.math.BoundingBox3i;
+import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
 import dev.ryanhcode.sable.platform.SableEventPlatform;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData;
 import it.unimi.dsi.fastutil.ints.Int2ObjectSortedMaps;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,12 +31,15 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.NotNull;
@@ -431,9 +442,31 @@ public class GlobalSpacePhysicsHandler {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onLivingBreathe(LivingBreatheEvent event) {
         if (event.canBreathe()) {
-            if (getFlags(event.getEntity()).contains(AtmosphereFlags.DROWNING)) {
-                if ((!(event.getEntity() instanceof Player player) || !player.getAbilities().invulnerable)) {
-                    event.setCanBreathe(false);
+            LivingEntity entity = event.getEntity();
+            BlockPos eyePos = BlockPos.containing(entity.getEyePosition());
+            Level level = entity.level();
+            Vec3 rawEyePos = entity.getEyePosition(); // Vec3 version of eyePos
+            if (getFlags(entity).contains(AtmosphereFlags.DROWNING)) {
+                if ((!(entity instanceof Player player) || !player.getAbilities().invulnerable)) {
+                    // AI generated logic to debug my previous logic
+                    // Makes a bounding box around the eye position that is scaled by 1
+                    BoundingBox3d boundingBox = new BoundingBox3d(
+                            eyePos.getX() - 1, eyePos.getY() - 1, eyePos.getZ() - 1,
+                            eyePos.getX() + 1, eyePos.getY() + 1, eyePos.getZ() + 1
+                    );
+
+                    // Iterate through all sublevels in dimension to see which one is the player on
+                    for (SubLevelAccess subLevel : SableCompanion.INSTANCE.getAllIntersecting(level, boundingBox)) {
+                        Vec3 plotEyePos = subLevel.logicalPose().transformPositionInverse(rawEyePos); // Turn into local coordinates
+                        BlockPos candidate = BlockPos.containing(plotEyePos); // Potential candidate to contain the eye position relative to plot
+                        // set eyepos to candidate if match.
+                        if (PressurizerBlockEntity.getPressurized(level).contains(candidate.asLong())) {
+                            eyePos = candidate;
+                            break;
+                        }
+                    }
+                    // If the pressurized set for the current dimension contains the current Eyepos, then the player or entity can breathe.
+                    event.setCanBreathe(PressurizerBlockEntity.getPressurized(level).contains(eyePos.asLong())); // Can breathe according to boolean
                 }
             }
         }
@@ -448,6 +481,17 @@ public class GlobalSpacePhysicsHandler {
             double normalGravity = -11f;
             event.setDistance((float) (event.getDistance() * gravity / normalGravity));
         }
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof Level level) {
+            // Only wipe if the Moon/Space dimension itself is unloading
+            if (level.dimension().equals(RocketDimensions.MOON)) {
+                PressurizerBlockEntity.pressurized.clear(); // clear all pressurized air positions globally (static method)
+            }
+        }
+
     }
 
     public static @NotNull EnumSet<AtmosphereFlags> getFlags(LivingEntity entity) {
