@@ -1,4 +1,4 @@
-name: Create Release and Notify Discord
+name: Release
 
 on:
   release:
@@ -39,6 +39,8 @@ jobs:
         with:
           curseforge-id: "1595491"
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          version: ${{ github.event.release.tag_name }}
+          name: ${{ github.event.release.name }}
           version-type: ${{ github.event.release.prerelease && 'beta' || 'release' }}
 
       - name: Publish update to Modrinth
@@ -47,6 +49,8 @@ jobs:
         with:
           modrinth-id: "micg1iTH"
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          version: ${{ github.event.release.tag_name }}
+          name: ${{ github.event.release.name }}
           version-type: ${{ github.event.release.prerelease && 'beta' || 'release' }}
 
       - name: Send Discord Notification
